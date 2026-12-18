@@ -1,0 +1,22 @@
+Package: watercoxcomb
+Title: Watercolor Coxcombs in the Style of Florence Nightingale
+Version: 0.1.0
+Authors@R: person("Ugo", "Bruzadin Nunes", role = c("aut", "cre"),
+    email = "25592470+UgoBruzadin@users.noreply.github.com")
+Description: Paints area-true polar area diagrams ("coxcombs" or rose
+    diagrams) as layered watercolor washes on aged paper, after Florence
+    Nightingale's hand-coloured 1858 "Diagram of the Causes of Mortality in
+    the Army in the East". Washes are built from many translucent copies of
+    each wedge, deformed by recursive midpoint displacement. Pure base R
+    graphics with no dependencies, and ships Nightingale's own data so her
+    diagram can be repainted in one call.
+License: MIT + file LICENSE
+URL: https://github.com/UgoBruzadin/watercoxcomb
+BugReports: https://github.com/UgoBruzadin/watercoxcomb/issues
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: graphics, grDevices, stats
+Suggests: HistData
+LazyData: true
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.2

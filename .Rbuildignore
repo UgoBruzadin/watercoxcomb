@@ -1,0 +1,5 @@
+^data-raw$
+^README\.Rmd$
+^\.github$
+^inst/examples/render.*\.R$
+^LICENSE\.md$
