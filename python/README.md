@@ -19,7 +19,7 @@ cv.coxcomb([[5, 2], [9, 3], [14, 6], [20, 4], [12, 8], [6, 3]],
            series=["a", "b"],
            labels=["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
            colors={"a": "#8FA3A3", "b": "#D98A72"},
-           glaze=False)
+           scale=1, glaze=False)   # radius = scale * sqrt(value)
 cv.text(0, 5.4, "My rose", size=16)
 cv.save("rose.png")
 ```
