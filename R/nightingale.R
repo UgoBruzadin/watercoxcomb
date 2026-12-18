@@ -9,8 +9,8 @@
 #' nightingale_palette()
 #' @export
 nightingale_palette <- function() {
-  c(disease = "#86A3A2",   # blue-grey: zymotic (preventable) disease
-    wounds  = "#D7826B",   # salmon red: wounds
+  c(disease = "#8FA3A3",   # blue-grey: zymotic (preventable) disease
+    wounds  = "#D98A72",   # salmon red: wounds
     other   = "#2B2520",   # iron-gall ink: all other causes
     ink     = "#2B2520",
     paper   = "#E4D2BD")
@@ -45,23 +45,26 @@ nightingale_palette <- function() {
 #' @param data A data frame shaped like [nightingale].
 #' @param palette Colours, shaped like [nightingale_palette()].
 #' @param seed Random seed, so a painting can be reproduced exactly.
-#' @param layers Layers per wash; lower it for quick drafts.
 #' @param family Font family for the lettering. A script font such as
 #'   `"Snell Roundhand"` or `"Apple Chancery"` looks closest to the
 #'   original, where the device supports it.
 #' @param notes Whether to letter Nightingale's explanatory notes.
+#' @param stains Whether to add the accidents of a working sheet: a flick of
+#'   paint, a dry-brush test stroke in the margin, and the like.
+#' @param age How aged the paper looks, from 0 to 1; see [paper()].
 #' @return Nothing; called to draw on the current device.
 #' @examples
 #' \donttest{
-#' nightingale_wash(layers = 10)
+#' nightingale_wash()
 #' }
 #' @export
 nightingale_wash <- function(data = watercoxcomb::nightingale,
                              palette = nightingale_palette(), seed = 1858,
-                             layers = 20, family = "serif", notes = TRUE) {
+                             family = "serif", notes = TRUE, stains = TRUE,
+                             age = 0.6) {
   if (!is.null(seed)) set.seed(seed)
   ink <- palette[["ink"]]
-  paper(c(0, 16), c(0, 11), col = palette[["paper"]], stain = 0.9)
+  paper(c(0, 16), c(0, 11), col = palette[["paper"]], age = age)
 
   v <- as.matrix(data[, c("Disease.rate", "Wounds.rate", "Other.rate")])
   colnames(v) <- c("disease", "wounds", "other")
@@ -74,16 +77,27 @@ nightingale_wash <- function(data = watercoxcomb::nightingale,
   cols <- palette[c("disease", "wounds")]
   right <- c(11.9, 7.35); left <- c(4.2, 7.35)
 
+  if (stains) {
+    # A test stroke in the margin and a flick of each colour, painted first
+    # so the diagram's washes glaze over them where they meet.
+    brush_stroke(c(13.2, 14.2, 15.3), c(1.05, 1.25, 1.1), col = cols[["disease"]],
+                 width = 0.26, dry = 0.85, draw = FALSE)
+    splatter(7.4, 2.2, col = cols[["wounds"]], spread = 0.5, n = 25, size = 0.035,
+             draw = FALSE)
+    splatter(15.1, 4.2, col = cols[["disease"]], spread = 0.35, n = 12, size = 0.03,
+             draw = FALSE)
+  }
+
+  coxcomb_wash(v[1:12, ], right[1], right[2], scale = k, cols = cols,
+               outline = "other", labels = lab[1:12], glaze = FALSE,
+               ink = ink, family = family, cex = 0.95)
+  coxcomb_wash(v[13:24, ], left[1], left[2], scale = k, cols = cols,
+               outline = "other", labels = lab[13:24], glaze = FALSE,
+               ink = ink, family = family, cex = 0.72, label_min = 0.7)
+
   graphics::lines(c(left[1] - 2.2, left[1] + 1.7, right[1]),
                   c(left[2], left[2] - 1.9, right[2]),
                   lty = 3, col = with_alpha(ink, 0.7), lwd = 1.2)
-
-  coxcomb_wash(v[1:12, ], right[1], right[2], scale = k, cols = cols,
-               outline = "other", labels = lab[1:12], layers = layers,
-               ink = ink, family = family, cex = 0.95)
-  coxcomb_wash(v[13:24, ], left[1], left[2], scale = k, cols = cols,
-               outline = "other", labels = lab[13:24], layers = layers,
-               ink = ink, family = family, cex = 0.72, label_min = 0.7)
 
   txt <- function(x, y, s, cex = 1, adj = 0.5)
     graphics::text(x, y, s, family = family, font = 3, col = ink, cex = cex, adj = adj)

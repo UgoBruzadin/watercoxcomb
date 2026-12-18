@@ -1,6 +1,8 @@
-wedge_xy <- function(x0, y0, r, a1, a2) {
-  a <- seq(a1, a2, length.out = max(4, ceiling(abs(a2 - a1) / (pi / 90))))
-  list(x = c(x0, x0 + r * cos(a)), y = c(y0, y0 + r * sin(a)))
+wedge_xy <- function(x0, y0, r, a1, a2, r_in = 0) {
+  a <- seq(a1, a2, length.out = max(4, ceiling(abs(a2 - a1) / (pi / 60))))
+  if (r_in <= 0) return(list(x = c(x0, x0 + r * cos(a)), y = c(y0, y0 + r * sin(a))))
+  list(x = x0 + c(r * cos(a), r_in * cos(rev(a))),
+       y = y0 + c(r * sin(a), r_in * sin(rev(a))))
 }
 
 #' Draw a watercolor coxcomb (polar area diagram)
@@ -27,22 +29,27 @@ wedge_xy <- function(x0, y0, r, a1, a2) {
 #' @param start Angle in radians where the first sector begins (`pi` is
 #'   9 o'clock).
 #' @param clockwise Direction the sectors run in.
-#' @param layers,spread Passed to [wash_polygon()].
+#' @param glaze If `TRUE`, smaller wedges are glazed over larger ones, and
+#'   overlapping colours mix as real pigments do (blue under red turns
+#'   brownish). If `FALSE`, each larger wedge is painted only as the ring
+#'   outside the next smaller one, so every colour stays clean, as in
+#'   Nightingale's manuscript.
+#' @param density,granulation Passed to [wash_polygon()].
 #' @param ink Colour for outlines and labels.
 #' @param family,cex Font family and size of the labels.
 #' @param label_min Smallest radius a label sits at, as a fraction of the
 #'   largest wedge, so labels on tiny wedges do not crowd the centre.
 #' @return The radii as a matrix, invisibly.
 #' @examples
-#' set.seed(7)
 #' v <- cbind(a = c(5, 9, 14, 20, 12, 6), b = c(2, 3, 6, 4, 8, 3))
 #' paper(c(-6, 6), c(-6, 6))
 #' coxcomb_wash(v, cols = c(a = "#7E9DA6", b = "#D66F5A"),
-#'              labels = month.abb[1:6], layers = 15)
+#'              labels = month.abb[1:6])
 #' @export
 coxcomb_wash <- function(values, x0 = 0, y0 = 0, scale = NULL,
                          cols = NULL, outline = NULL, labels = rownames(values),
-                         start = pi, clockwise = TRUE, layers = 20, spread = 0.12,
+                         start = pi, clockwise = TRUE, glaze = TRUE, density = 0.7,
+                         granulation = 0.35,
                          ink = "#2B2520", family = "serif", cex = 0.9,
                          label_min = 0.35) {
   values <- as.matrix(values)
@@ -64,12 +71,17 @@ coxcomb_wash <- function(values, x0 = 0, y0 = 0, scale = NULL,
   # Washes: within each sector, the largest series goes down first.
   for (i in seq_len(n)) {
     a1 <- start + (i - 1) * step; a2 <- a1 + step
-    for (s in washed[order(-values[i, washed])]) {
+    ord <- washed[order(-values[i, washed])]
+    for (j in seq_along(ord)) {
+      s <- ord[j]
       if (r[i, s] <= 0) next
-      w <- wedge_xy(x0, y0, r[i, s], a1, a2)
-      wash_polygon(w$x, w$y, col = cols[[s]], layers = layers, spread = spread)
+      r_in <- if (!glaze && j < length(ord)) r[i, ord[j + 1]] else 0
+      w <- wedge_xy(x0, y0, r[i, s], a1, a2, r_in)
+      wash_polygon(w$x, w$y, col = cols[[s]], density = density,
+                   granulation = granulation, draw = FALSE)
     }
   }
+  paint()
 
   # Inked outlines: one continuous stepped path per series, like the original.
   for (s in outline) {

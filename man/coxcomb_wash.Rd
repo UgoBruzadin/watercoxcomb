@@ -14,8 +14,9 @@ coxcomb_wash(
   labels = rownames(values),
   start = pi,
   clockwise = TRUE,
-  layers = 20,
-  spread = 0.12,
+  glaze = TRUE,
+  density = 0.7,
+  granulation = 0.35,
   ink = "#2B2520",
   family = "serif",
   cex = 0.9,
@@ -43,7 +44,13 @@ wash (Nightingale's black lines). \code{NULL} draws none.}
 
 \item{clockwise}{Direction the sectors run in.}
 
-\item{layers, spread}{Passed to \code{\link[=wash_polygon]{wash_polygon()}}.}
+\item{glaze}{If \code{TRUE}, smaller wedges are glazed over larger ones, and
+overlapping colours mix as real pigments do (blue under red turns
+brownish). If \code{FALSE}, each larger wedge is painted only as the ring
+outside the next smaller one, so every colour stays clean, as in
+Nightingale's manuscript.}
+
+\item{density, granulation}{Passed to \code{\link[=wash_polygon]{wash_polygon()}}.}
 
 \item{ink}{Colour for outlines and labels.}
 
@@ -68,9 +75,8 @@ As in her diagram, the series are overlaid rather than stacked: within
 each sector the largest wedge is painted first, at the back.
 }
 \examples{
-set.seed(7)
 v <- cbind(a = c(5, 9, 14, 20, 12, 6), b = c(2, 3, 6, 4, 8, 3))
 paper(c(-6, 6), c(-6, 6))
 coxcomb_wash(v, cols = c(a = "#7E9DA6", b = "#D66F5A"),
-             labels = month.abb[1:6], layers = 15)
+             labels = month.abb[1:6])
 }

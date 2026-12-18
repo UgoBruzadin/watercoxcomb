@@ -2,34 +2,41 @@
 % Please edit documentation in R/paper.R
 \name{paper}
 \alias{paper}
-\title{Start a new plot on aged paper}
+\title{Start a new plot on watercolor paper}
 \usage{
 paper(
   xlim,
   ylim,
   col = nightingale_palette()[["paper"]],
-  stain = 0.5,
-  grain = 0.5,
-  vignette = 0.5
+  age = 0.5,
+  grain = 0.6,
+  res = NULL,
+  seed = NULL
 )
 }
 \arguments{
 \item{xlim, ylim}{Plot limits in user units.}
 
-\item{col}{Paper colour.}
+\item{col}{Colour of the sheet.}
 
-\item{stain}{Strength of the mottled staining, from 0 to 1.}
+\item{age}{How yellowed, foxed and stained the sheet is, from 0 to 1.}
 
-\item{grain}{Strength of the fine paper grain, from 0 to 1.}
+\item{grain}{Strength of the paper tooth and fibres, from 0 to 1.}
 
-\item{vignette}{Strength of the darkening toward the edges, from 0 to 1.}
+\item{res}{Canvas resolution in pixels per user unit. By default it
+matches the device.}
+
+\item{seed}{Optional random seed.}
 }
 \value{
-The plot's user coordinates (\code{par("usr")}), invisibly.
+The canvas, invisibly. It also becomes the current canvas.
 }
 \description{
-Opens a blank base-graphics plot with an aged-paper background: a mottled
-low-frequency stain, fine grain, and darker edges.
+Opens a blank base-graphics plot and lays a paint canvas over it: a sheet
+of cold-press paper with a bumpy tooth lit from the top left, visible
+cellulose fibres, uneven yellowing toward the edges, foxing spots, and old
+tide marks. Pigment painted later with \code{\link[=wash_polygon]{wash_polygon()}},
+\code{\link[=coxcomb_wash]{coxcomb_wash()}} or the stain functions settles into this paper's grain.
 }
 \examples{
 paper(c(0, 10), c(0, 7))

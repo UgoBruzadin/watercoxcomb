@@ -31,9 +31,10 @@ sb <- as.data.frame(datasets::Seatbelts)
 sb$month <- cycle(datasets::Seatbelts)
 v <- aggregate(cbind(front, rear) ~ month, data = sb, FUN = mean)[, -1]
 
-paper(c(-6.5, 6.5), c(-6.5, 6.5))
+paper(c(-6.5, 6.5), c(-6.5, 6.5), age = 0.3)
 coxcomb_wash(v, scale = 5 / sqrt(max(v)), labels = month.name, start = pi / 2,
-             cols = c(front = "#86A3A2", rear = "#D7826B"))
+             cols = c(front = "#7C98A6", rear = "#C9806A"), glaze = FALSE)
+splatter(4.6, -4.8, col = "#C9806A")      # a flick of paint, for character
 ```
 
 <img src="man/figures/custom.png" width="450" alt="Seatbelts data as a watercolor coxcomb">
@@ -52,28 +53,43 @@ coxcomb_wash(v, scale = 5 / sqrt(max(v)), labels = month.name, start = pi / 2,
 
 ## How the watercolor works
 
-`wash_polygon()` follows [Tyler Hobbs' watercolor
-method](https://www.tylerxhobbs.com/words/a-guide-to-simulating-watercolor-paint-with-generative-art):
+![Techniques](man/figures/techniques.png)
 
-1. Resample the shape to evenly spaced vertices and give each one a random
-   "wetness".
-2. Deform it by recursive midpoint displacement: split every edge and push
-   the midpoint by Gaussian noise scaled by the edge's length and wetness.
-3. Paint about 20 deformed copies at about 7% opacity, so pigment builds up
-   in the middle and the edges stay soft. Every few layers the base shape
-   shifts slightly, like a second wet pass.
-4. Add a few darker *pools* (shrunken copies around random interior points)
-   and a faint dried-pigment line along the edge.
+Stacking transparent shapes, which was this package's first approach,
+always looks flat. Transparency can only fade a colour evenly toward the
+paper, while real paint absorbs light, pools, and dries unevenly.
+watercoxcomb instead paints onto a pixel canvas and imitates what
+watercolor physically does. It follows the effects catalogued by Curtis
+et al., [*Computer-Generated Watercolor*](https://grail.cs.washington.edu/projects/watercolor/)
+(SIGGRAPH 1997):
 
-`paper()` supplies the aged background: blurred-noise staining, fine grain,
-and foxed edges.
+| Effect | What happens on paper | How it's simulated |
+|---|---|---|
+| **Kubelka-Munk glazing** | Pigment layers absorb and scatter light, so thin washes are tints and overlaps mix subtractively | Each pigment gets a per-channel K/S ratio. Densities add up and are composited over the paper's own reflectance |
+| **Edge darkening** | As a wash dries, water flows to the rim and carries pigment with it | Extra pigment decays exponentially with distance inside the edge |
+| **Ragged edges** | The wet front stops against paper fibres | Fractal noise is added to the shape's signed-distance field |
+| **Backruns ("cauliflowers")** | Water creeps back into a drying wash and pushes pigment into a frilly rim | Random blooms thin out their centres and pile pigment along a noisy rim |
+| **Granulation** | Heavy pigment settles into the hollows of the paper | Density is scaled by the paper tooth (more in the hollows) plus a fine flocculation mottle |
+| **Dry brush** | A dry brush touches only the peaks of the paper | `brush_stroke(dry = )` deposits pigment where tooth and hair streaks allow, and the brush empties along the stroke |
+| **Splatter** | Paint flicked from a loaded brush | `splatter()` draws power-law droplets, stretched away from the flick, each with a dried rim |
 
-One practical note: PNG devices store colour in 8 bits. If you stack dozens
-of layers at 2–3% opacity, the rounding errors pull every colour toward
-neutral grey, so keep `alpha` at about 0.06 or above.
+`paper()` builds the sheet itself:
 
-Everything is base R graphics with no dependencies, and `seed` makes every
-painting reproducible.
+- cold-press tooth (ridged noise lit from the top left);
+- cellulose fibres;
+- blotchy yellowing toward a noisy edge;
+- foxing spots;
+- old tide marks.
+
+The sheet is also the substrate the pigment granulates into.
+
+`coxcomb_wash(glaze = FALSE)` paints each larger wedge only as the ring
+outside the smaller one, so the colours stay clean, as in Nightingale's
+manuscript. `glaze = TRUE` lets overlapping wedges mix like real pigment
+instead.
+
+Everything is base R with no dependencies. A full sheet renders in about
+2 seconds, and `seed` makes every painting reproducible.
 
 ## See also
 

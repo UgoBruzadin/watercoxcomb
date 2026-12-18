@@ -8,9 +8,10 @@ nightingale_wash(
   data = watercoxcomb::nightingale,
   palette = nightingale_palette(),
   seed = 1858,
-  layers = 20,
   family = "serif",
-  notes = TRUE
+  notes = TRUE,
+  stains = TRUE,
+  age = 0.6
 )
 }
 \arguments{
@@ -20,13 +21,16 @@ nightingale_wash(
 
 \item{seed}{Random seed, so a painting can be reproduced exactly.}
 
-\item{layers}{Layers per wash; lower it for quick drafts.}
-
 \item{family}{Font family for the lettering. A script font such as
 \code{"Snell Roundhand"} or \code{"Apple Chancery"} looks closest to the
 original, where the device supports it.}
 
 \item{notes}{Whether to letter Nightingale's explanatory notes.}
+
+\item{stains}{Whether to add the accidents of a working sheet: a flick of
+paint, a dry-brush test stroke in the margin, and the like.}
+
+\item{age}{How aged the paper looks, from 0 to 1; see \code{\link[=paper]{paper()}}.}
 }
 \value{
 Nothing; called to draw on the current device.
@@ -40,6 +44,6 @@ explanatory notes.
 }
 \examples{
 \donttest{
-nightingale_wash(layers = 10)
+nightingale_wash()
 }
 }
