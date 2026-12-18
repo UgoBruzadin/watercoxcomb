@@ -58,9 +58,10 @@ layers of real pigment do, instead of by alpha blending.
 }
 }
 \examples{
-paper(c(-1.5, 1.5), c(-1.5, 1.5))
+cv <- paper(c(-1.5, 1.5), c(-1.5, 1.5))
 a <- seq(0, 2 * pi, length.out = 60)
 wash_polygon(cos(a), sin(a), col = "#5E8A9A", blooms = 1)
+graphics::par(cv$oldpar)
 }
 \references{
 Curtis, C. J., Anderson, S. E., Seims, J. E., Fleischer, K. W.

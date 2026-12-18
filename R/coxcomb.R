@@ -42,9 +42,10 @@ wedge_xy <- function(x0, y0, r, a1, a2, r_in = 0) {
 #' @return The radii as a matrix, invisibly.
 #' @examples
 #' v <- cbind(a = c(5, 9, 14, 20, 12, 6), b = c(2, 3, 6, 4, 8, 3))
-#' paper(c(-6, 6), c(-6, 6))
+#' cv <- paper(c(-6, 6), c(-6, 6))
 #' coxcomb_wash(v, cols = c(a = "#7E9DA6", b = "#D66F5A"),
 #'              labels = month.abb[1:6])
+#' graphics::par(cv$oldpar)
 #' @export
 coxcomb_wash <- function(values, x0 = 0, y0 = 0, scale = NULL,
                          cols = NULL, outline = NULL, labels = rownames(values),
@@ -58,17 +59,43 @@ coxcomb_wash <- function(values, x0 = 0, y0 = 0, scale = NULL,
   if (is.null(colnames(values))) colnames(values) <- paste0("V", seq_len(ncol(values)))
   washed <- setdiff(colnames(values), outline)
   if (is.null(cols)) {
-    pal <- nightingale_palette()
-    cols <- stats::setNames(rep(unname(pal[c("disease", "wounds", "other")]),
-                                length.out = length(washed)), washed)
+    pal <- watercolor_pal()(length(washed))
+    cols <- stats::setNames(pal, washed)
   }
   if (is.null(scale)) scale <- 1 / sqrt(max(values))
+  lay <- coxcomb_layout(values, x0, y0, scale, start, clockwise, glaze,
+                        outline, labels, label_min)
 
+  for (w in lay$washes)
+    wash_polygon(w$x, w$y, col = cols[[w$series]], density = density,
+                 granulation = granulation, draw = FALSE)
+  paint()
+  for (o in lay$outlines) {
+    graphics::polygon(o$x, o$y, col = with_alpha(ink, 0.07), border = NA)
+    ink_line(o$x, o$y, col = ink, wobble = lay$rmax * 0.004)
+  }
+  if (!is.null(lay$labels)) {
+    l <- lay$labels
+    for (i in seq_len(nrow(l)))
+      graphics::text(l$x[i], l$y[i], l$label[i], srt = l$angle[i], col = ink,
+                     family = family, font = 3, cex = cex)
+  }
+  invisible(lay$r)
+}
+
+# Geometry shared by coxcomb_wash() and the ggplot2 geom: the wedges to wash
+# (largest first within each sector), the inked outline paths, and where the
+# labels go.
+coxcomb_layout <- function(values, x0, y0, scale, start = pi, clockwise = TRUE,
+                           glaze = TRUE, outline = NULL, labels = NULL,
+                           label_min = 0.35) {
   n <- nrow(values)
+  washed <- setdiff(colnames(values), outline)
   step <- 2 * pi / n * if (clockwise) -1 else 1
   r <- scale * sqrt(values)
+  rmax <- max(r, 0)
 
-  # Washes: within each sector, the largest series goes down first.
+  washes <- list()
   for (i in seq_len(n)) {
     a1 <- start + (i - 1) * step; a2 <- a1 + step
     ord <- washed[order(-values[i, washed])]
@@ -77,35 +104,25 @@ coxcomb_wash <- function(values, x0 = 0, y0 = 0, scale = NULL,
       if (r[i, s] <= 0) next
       r_in <- if (!glaze && j < length(ord)) r[i, ord[j + 1]] else 0
       w <- wedge_xy(x0, y0, r[i, s], a1, a2, r_in)
-      wash_polygon(w$x, w$y, col = cols[[s]], density = density,
-                   granulation = granulation, draw = FALSE)
+      washes[[length(washes) + 1]] <- list(x = w$x, y = w$y, series = s)
     }
   }
-  paint()
 
-  # Inked outlines: one continuous stepped path per series, like the original.
-  for (s in outline) {
-    px <- py <- numeric(0)
-    for (i in seq_len(n)) {
-      a1 <- start + (i - 1) * step
-      a <- seq(a1, a1 + step, length.out = 12)
-      px <- c(px, x0 + r[i, s] * cos(a)); py <- c(py, y0 + r[i, s] * sin(a))
-    }
-    graphics::polygon(px, py, col = with_alpha(ink, 0.07), border = NA)
-    ink_line(px, py, col = ink, wobble = max(r) * 0.004)
-  }
+  outlines <- lapply(outline, function(s) {
+    a <- as.vector(sapply(seq_len(n), function(i)
+      seq(start + (i - 1) * step, start + i * step, length.out = 12)))
+    rr <- rep(r[, s], each = 12)
+    list(x = x0 + rr * cos(a), y = y0 + rr * sin(a), series = s)
+  })
 
-  # Labels follow the rim and are turned so they read from below.
+  lab <- NULL
   if (!is.null(labels)) {
-    rmax <- max(r)
-    for (i in seq_len(n)) {
-      mid <- start + (i - 0.5) * step
-      rr <- max(max(r[i, ]), label_min * rmax) + 0.06 * rmax
-      deg <- (mid * 180 / pi - 90) %% 360
-      if (deg > 90 && deg < 270) deg <- deg - 180
-      graphics::text(x0 + rr * cos(mid), y0 + rr * sin(mid), labels[i],
-                     srt = deg, col = ink, family = family, font = 3, cex = cex)
-    }
+    mid <- start + (seq_len(n) - 0.5) * step
+    rr <- pmax(apply(r, 1, max), label_min * rmax) + 0.06 * rmax
+    deg <- (mid * 180 / pi - 90) %% 360
+    deg <- ifelse(deg > 90 & deg < 270, deg - 180, deg)
+    lab <- data.frame(x = x0 + rr * cos(mid), y = y0 + rr * sin(mid),
+                      angle = deg, label = as.character(labels))
   }
-  invisible(r)
+  list(washes = washes, outlines = outlines, labels = lab, r = r, rmax = rmax)
 }

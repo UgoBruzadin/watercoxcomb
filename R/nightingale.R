@@ -16,6 +16,26 @@ nightingale_palette <- function() {
     paper   = "#E4D2BD")
 }
 
+#' Watercolor palette
+#'
+#' A palette of muted, pigment-like colours that read well as washes, led
+#' by Nightingale's blue-grey and salmon.
+#'
+#' @return A function that takes `n` and returns `n` colours, as ggplot2
+#'   palettes do.
+#' @examples
+#' watercolor_pal()(4)
+#' @export
+watercolor_pal <- function() {
+  cols <- c("#8FA3A3", "#D98A72", "#C2A25E", "#7F8FB0", "#9C7E98",
+            "#8EA27A", "#B9776E", "#6F8C8A")
+  function(n) {
+    if (n > length(cols)) warning("watercolor_pal() has ", length(cols),
+                                  " colours; recycling.", call. = FALSE)
+    rep_len(cols, n)
+  }
+}
+
 #' Mortality of the British Army in the East, 1854-1856
 #'
 #' Monthly death rates (per 1,000 per year) from the Crimean War, as
@@ -44,7 +64,8 @@ nightingale_palette <- function() {
 #'
 #' @param data A data frame shaped like [nightingale].
 #' @param palette Colours, shaped like [nightingale_palette()].
-#' @param seed Random seed, so a painting can be reproduced exactly.
+#' @param seed Random seed, so a painting can be reproduced exactly. The
+#'   random-number state is restored afterwards.
 #' @param family Font family for the lettering. A script font such as
 #'   `"Snell Roundhand"` or `"Apple Chancery"` looks closest to the
 #'   original, where the device supports it.
@@ -62,9 +83,13 @@ nightingale_wash <- function(data = watercoxcomb::nightingale,
                              palette = nightingale_palette(), seed = 1858,
                              family = "serif", notes = TRUE, stains = TRUE,
                              age = 0.6) {
-  if (!is.null(seed)) set.seed(seed)
+  with_seed(seed, draw_nightingale(data, palette, family, notes, stains, age))
+}
+
+draw_nightingale <- function(data, palette, family, notes, stains, age) {
   ink <- palette[["ink"]]
-  paper(c(0, 16), c(0, 11), col = palette[["paper"]], age = age)
+  cv <- paper(c(0, 16), c(0, 11), col = palette[["paper"]], age = age)
+  on.exit(graphics::par(cv$oldpar))
 
   v <- as.matrix(data[, c("Disease.rate", "Wounds.rate", "Other.rate")])
   colnames(v) <- c("disease", "wounds", "other")

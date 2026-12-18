@@ -76,7 +76,8 @@ each sector the largest wedge is painted first, at the back.
 }
 \examples{
 v <- cbind(a = c(5, 9, 14, 20, 12, 6), b = c(2, 3, 6, 4, 8, 3))
-paper(c(-6, 6), c(-6, 6))
+cv <- paper(c(-6, 6), c(-6, 6))
 coxcomb_wash(v, cols = c(a = "#7E9DA6", b = "#D66F5A"),
              labels = month.abb[1:6])
+graphics::par(cv$oldpar)
 }

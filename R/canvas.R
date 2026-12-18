@@ -72,15 +72,28 @@ paint <- function(canvas = current_canvas(), all = FALSE) {
     rr <- range(cv$dirty[, 1:2]); cc <- range(cv$dirty[, 3:4])
   }
   rows <- rr[1]:rr[2]; cols <- cc[1]:cc[2]
-  img <- composite(cv, rows, cols)
-  ras <- grDevices::rgb(img[, , 1], img[, , 2], img[, , 3])
-  dim(ras) <- dim(img)[1:2]
-  graphics::rasterImage(grDevices::as.raster(ras),
+  graphics::rasterImage(canvas_raster(cv, rows, cols),
                         cv$usr[1] + (cc[1] - 1) / cv$res, cv$usr[4] - rr[2] / cv$res,
                         cv$usr[1] + cc[2] / cv$res, cv$usr[4] - (rr[1] - 1) / cv$res,
                         interpolate = FALSE)
   cv$dirty <- NULL
   invisible(cv)
+}
+
+canvas_raster <- function(cv, rows = seq_len(cv$nr), cols = seq_len(cv$nc),
+                          transparent = FALSE) {
+  img <- composite(cv, rows, cols)
+  if (transparent) {
+    # Painted over white: recover a colour and opacity that look the same
+    # over white, and let any other background show through the paper.
+    a <- 1 - pmin(img[, , 1], img[, , 2], img[, , 3])
+    un <- function(c) pmin(pmax((c - (1 - a)) / pmax(a, 1e-6), 0), 1)
+    ras <- grDevices::rgb(un(img[, , 1]), un(img[, , 2]), un(img[, , 3]), pmin(pmax(a, 0), 1))
+  } else {
+    ras <- grDevices::rgb(img[, , 1], img[, , 2], img[, , 3])
+  }
+  dim(ras) <- dim(img)[1:2]
+  grDevices::as.raster(ras)
 }
 
 # Signed distance from every pixel of a block to a polygon (positive inside).
@@ -136,9 +149,10 @@ edge_noise <- function(cv, b) {
 #' @references Curtis, C. J., Anderson, S. E., Seims, J. E., Fleischer, K. W.
 #'   and Salesin, D. H. (1997). Computer-generated watercolor. *SIGGRAPH '97*.
 #' @examples
-#' paper(c(-1.5, 1.5), c(-1.5, 1.5))
+#' cv <- paper(c(-1.5, 1.5), c(-1.5, 1.5))
 #' a <- seq(0, 2 * pi, length.out = 60)
 #' wash_polygon(cos(a), sin(a), col = "#5E8A9A", blooms = 1)
+#' graphics::par(cv$oldpar)
 #' @export
 wash_polygon <- function(x, y, col, density = 0.8, edge = 0.9, roughness = 1,
                          blooms = NA, granulation = 0.35,

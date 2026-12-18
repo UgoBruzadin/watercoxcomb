@@ -19,7 +19,37 @@ nightingale_wash(family = "Snell Roundhand")   # or "serif", "Apple Chancery", .
 dev.off()
 ```
 
-## Your own data
+## ggplot2
+
+`geom_coxcomb_watercolor()` paints a rose in each panel. Facets share one
+area scale, so Nightingale's two years are directly comparable:
+
+```r
+library(ggplot2)
+long <- data.frame(
+  month  = factor(rep(nightingale$Month, 3), levels = c(month.abb[4:12], month.abb[1:3])),
+  period = rep(ifelse(nightingale$Date < as.Date("1855-04-01"),
+                      "April 1854 to March 1855", "April 1855 to March 1856"), 3),
+  cause  = factor(rep(c("Disease", "Wounds", "Other"), each = 24),
+                  levels = c("Disease", "Wounds", "Other")),
+  rate   = c(nightingale$Disease.rate, nightingale$Wounds.rate, nightingale$Other.rate)
+)
+
+ggplot(long, aes(month, rate, fill = cause)) +
+  geom_coxcomb_watercolor(start = pi) +           # first sector at 9 o'clock
+  facet_wrap(~period) +
+  scale_fill_watercolor(name = NULL, outline = "Other") +   # "Other" in ink
+  labs(title = "Diagram of the Causes of Mortality in the Army in the East") +
+  theme_watercolor()
+```
+
+![ggplot2 version](man/figures/ggplot.png)
+
+The painting is rendered when the plot is drawn, at the device's
+resolution. Use the default Cartesian coordinates, not `coord_polar()`: the
+geom lays out the rose itself so it can keep the wedges area-true.
+
+## Base graphics and your own data
 
 `coxcomb_wash()` paints any table of non-negative values. Each row is a
 sector and each column is a series. This example uses the monthly average
@@ -88,8 +118,9 @@ outside the smaller one, so the colours stay clean, as in Nightingale's
 manuscript. `glaze = TRUE` lets overlapping wedges mix like real pigment
 instead.
 
-Everything is base R with no dependencies. A full sheet renders in about
-2 seconds, and `seed` makes every painting reproducible.
+The paint engine is pure base R. Only the geom needs ggplot2. A full
+sheet renders in about 2 seconds, and `seed` makes every painting
+reproducible without disturbing your own random-number state.
 
 ## See also
 

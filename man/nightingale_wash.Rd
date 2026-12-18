@@ -19,7 +19,8 @@ nightingale_wash(
 
 \item{palette}{Colours, shaped like \code{\link[=nightingale_palette]{nightingale_palette()}}.}
 
-\item{seed}{Random seed, so a painting can be reproduced exactly.}
+\item{seed}{Random seed, so a painting can be reproduced exactly. The
+random-number state is restored afterwards.}
 
 \item{family}{Font family for the lettering. A script font such as
 \code{"Snell Roundhand"} or \code{"Apple Chancery"} looks closest to the

@@ -14,8 +14,9 @@
 #' @param canvas,draw As in [wash_polygon()].
 #' @return The canvas, invisibly.
 #' @examples
-#' paper(c(0, 4), c(0, 3))
+#' cv <- paper(c(0, 4), c(0, 3))
 #' splatter(2, 1.5, col = "#B5523B")
+#' graphics::par(cv$oldpar)
 #' @export
 splatter <- function(x = NULL, y = NULL, col, spread = 0.6, n = 40, size = 0.03,
                      density = 0.9, canvas = current_canvas(), draw = TRUE) {
@@ -61,8 +62,9 @@ splatter <- function(x = NULL, y = NULL, col, spread = 0.6, n = 40, size = 0.03,
 #' @param canvas,draw As in [wash_polygon()].
 #' @return The canvas, invisibly.
 #' @examples
-#' paper(c(0, 4), c(0, 2))
+#' cv <- paper(c(0, 4), c(0, 2))
 #' brush_stroke(c(0.4, 1.8, 3.6), c(0.8, 1.2, 1.0), col = "#5E8A9A", dry = 0.7)
+#' graphics::par(cv$oldpar)
 #' @export
 brush_stroke <- function(x, y, col, width = 0.15, dry = 0.5, density = 0.8,
                          canvas = current_canvas(), draw = TRUE) {

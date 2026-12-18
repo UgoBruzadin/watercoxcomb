@@ -41,6 +41,7 @@ scattered satellite droplets, and some drops stretched away from the
 centre by the flick. Each drop dries with a darker rim.
 }
 \examples{
-paper(c(0, 4), c(0, 3))
+cv <- paper(c(0, 4), c(0, 3))
 splatter(2, 1.5, col = "#B5523B")
+graphics::par(cv$oldpar)
 }

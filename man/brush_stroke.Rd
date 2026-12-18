@@ -38,6 +38,7 @@ the peaks of the paper's tooth and leaving streaks where hairs ran dry,
 which is the classic dry-brush texture.
 }
 \examples{
-paper(c(0, 4), c(0, 2))
+cv <- paper(c(0, 4), c(0, 2))
 brush_stroke(c(0.4, 1.8, 3.6), c(0.8, 1.2, 1.0), col = "#5E8A9A", dry = 0.7)
+graphics::par(cv$oldpar)
 }

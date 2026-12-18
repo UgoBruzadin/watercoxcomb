@@ -1,6 +1,6 @@
 Package: watercoxcomb
 Title: Watercolor Coxcombs in the Style of Florence Nightingale
-Version: 0.2.0
+Version: 0.3.0
 Authors@R: person("Ugo", "Bruzadin Nunes", role = c("aut", "cre"),
     email = "25592470+UgoBruzadin@users.noreply.github.com")
 Description: Paints area-true polar area diagrams ("coxcombs" or rose
@@ -9,15 +9,20 @@ Description: Paints area-true polar area diagrams ("coxcombs" or rose
     the Army in the East". Washes are simulated on a pixel canvas with the
     effects described by Curtis et al. (1997) <doi:10.1145/258734.258896>:
     Kubelka-Munk glazing, edge darkening, backruns, granulation into the
-    paper tooth, dry brush and splatter. Pure base R with no dependencies,
-    and ships Nightingale's own data so her diagram can be repainted in one
-    call.
+    paper tooth, dry brush and splatter. Works in base graphics and as a
+    'ggplot2' geom, and ships Nightingale's own data so her diagram can be
+    repainted in one call.
 License: MIT + file LICENSE
 URL: https://github.com/UgoBruzadin/watercoxcomb
 BugReports: https://github.com/UgoBruzadin/watercoxcomb/issues
 Encoding: UTF-8
 Depends: R (>= 4.1)
-Imports: graphics, grDevices, stats
+Imports:
+    ggplot2 (>= 3.5.0),
+    graphics,
+    grDevices,
+    grid,
+    stats
 Suggests: HistData
 LazyData: true
 Roxygen: list(markdown = TRUE)

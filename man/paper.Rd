@@ -26,7 +26,8 @@ paper(
 \item{res}{Canvas resolution in pixels per user unit. By default it
 matches the device.}
 
-\item{seed}{Optional random seed.}
+\item{seed}{Optional random seed for the paper. The random-number state
+is restored afterwards.}
 }
 \value{
 The canvas, invisibly. It also becomes the current canvas.
@@ -38,6 +39,16 @@ cellulose fibres, uneven yellowing toward the edges, foxing spots, and old
 tide marks. Pigment painted later with \code{\link[=wash_polygon]{wash_polygon()}},
 \code{\link[=coxcomb_wash]{coxcomb_wash()}} or the stain functions settles into this paper's grain.
 }
+\details{
+Like \code{\link[graphics:plot.new]{graphics::plot.new()}}, \code{paper()} starts a new plot, and it sets
+zero margins so the sheet fills the device. Those settings must stay in
+place while you paint on it. The previous settings are kept in the
+canvas as \code{oldpar}, so you can restore them when you are done with
+\code{par(canvas$oldpar)}.
+
+For ggplot2, use \code{\link[=geom_coxcomb_watercolor]{geom_coxcomb_watercolor()}} instead.
+}
 \examples{
-paper(c(0, 10), c(0, 7))
+cv <- paper(c(0, 10), c(0, 7))
+graphics::par(cv$oldpar)
 }
