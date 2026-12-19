@@ -11,9 +11,9 @@ long <- data.frame(
   rate   = c(d$Disease.rate, d$Wounds.rate, d$Other.rate)
 )
 p <- ggplot(long, aes(month, rate, fill = cause)) +
-  geom_coxcomb_watercolor(start = pi, family = "Snell Roundhand") +
+  geom_coxcomb_watercolor(start = pi, family = script_font()) +
   facet_wrap(~period) +
   scale_fill_watercolor(name = NULL, outline = "Other") +
   labs(title = "Diagram of the Causes of Mortality in the Army in the East") +
-  theme_watercolor(base_family = "Snell Roundhand")
+  theme_watercolor(base_family = script_font())
 ggsave("man/figures/ggplot.png", p, width = 12, height = 6.5, dpi = 130)

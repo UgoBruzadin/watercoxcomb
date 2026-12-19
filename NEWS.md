@@ -7,6 +7,12 @@
 * Python: `animate()` films a painting being made, mark by mark, with wet
   paint that dries (`record=True` on `Canvas`, `sheet()` or `watercolor()`;
   `nightingale(video=)`).
+* Fonts: the free Pinyon Script font now ships with the package (SIL Open
+  Font License). New `script_font()` uses Snell Roundhand where it is
+  installed (macOS) and otherwise Pinyon Script, so non-Mac users get the
+  script lettering too; `nightingale_wash()` uses it by default.
+  `install_script_font()` installs it for devices other than 'ragg'.
+  Python gets the same `script_font()`.
 * `brush_stroke()` gains `taper =`.
 * Dense polygons are thinned before painting, and brush strokes only
   compute the pixels near each segment, so both are much faster.

@@ -29,6 +29,9 @@ Run ``python watercoxcomb.py`` to paint Nightingale's 1858 diagram.
 
 from __future__ import annotations
 
+import os
+import warnings
+
 import numpy as np
 import matplotlib
 
@@ -42,7 +45,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 __all__ = ["Canvas", "sheet", "watercolor", "animate", "use_style", "PALETTE", "WATERCOLORS", "watercolor_pal",
-           "NIGHTINGALE", "nightingale", "pick_font"]
+           "NIGHTINGALE", "nightingale", "pick_font", "script_font"]
 
 PALETTE = {
     "disease": "#8FA3A3",  # blue-grey: zymotic (preventable) disease
@@ -67,6 +70,32 @@ def pick_font(*names: str) -> str:
     for n in names:
         if n in have:
             return n
+    return "serif"
+
+
+_BUNDLED_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "fonts", "PinyonScript-Regular.ttf")
+
+
+def script_font(*prefer: str) -> str:
+    """A script font for the lettering, as in Nightingale's manuscript.
+
+    The first of `prefer` that is installed (by default Snell Roundhand and
+    Apple Chancery, which come with macOS); otherwise Pinyon Script, a free
+    look-alike that ships next to this file in fonts/ (SIL Open Font
+    License) and is loaded into matplotlib for this session.
+    """
+    prefer = prefer or ("Snell Roundhand", "Apple Chancery")
+    found = pick_font(*prefer, "Pinyon Script")
+    if found != "serif":
+        return found
+    if os.path.exists(_BUNDLED_FONT):
+        font_manager.fontManager.addfont(_BUNDLED_FONT)
+        return "Pinyon Script"
+    warnings.warn("No script font found, so the lettering is serif. Put "
+                  "fonts/PinyonScript-Regular.ttf from the watercoxcomb repo "
+                  "next to watercoxcomb.py, or install Pinyon Script from "
+                  "Google Fonts.", stacklevel=2)
     return "serif"
 
 
@@ -926,7 +955,7 @@ def nightingale(path="nightingale.png", seed=1858, family=None, notes=True,
                 stains=True, age=0.6, video=None, seconds=12.0, fps=24):
     """Paint Nightingale's 1858 'Diagram of the Causes of Mortality'.
     Give `video` (an .mp4 or .gif path) to also film it being painted."""
-    family = family or pick_font("Snell Roundhand", "Apple Chancery", "serif")
+    family = family or script_font()
     pal = PALETTE
     ink = pal["ink"]
     cv = sheet((0, 16), (0, 11), width=13.5, dpi=130, seed=seed, age=age,

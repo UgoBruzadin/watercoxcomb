@@ -1,8 +1,11 @@
 Package: watercoxcomb
 Title: Watercolor Coxcombs in the Style of Florence Nightingale
 Version: 0.4.0
-Authors@R: person("Ugo", "Bruzadin Nunes", role = c("aut", "cre"),
-    email = "25592470+UgoBruzadin@users.noreply.github.com")
+Authors@R: c(
+    person("Ugo", "Bruzadin Nunes", role = c("aut", "cre"),
+           email = "25592470+UgoBruzadin@users.noreply.github.com"),
+    person("The Pinyon Project Authors", role = "cph",
+           comment = "Pinyon Script font in inst/fonts (SIL Open Font License 1.1)"))
 Description: Paints area-true polar area diagrams ("coxcombs" or rose
     diagrams) as watercolor on aged cold-press paper, after Florence
     Nightingale's hand-coloured 1858 "Diagram of the Causes of Mortality in
@@ -23,7 +26,10 @@ Imports:
     grDevices,
     grid,
     stats
-Suggests: HistData
+Suggests:
+    HistData,
+    ragg,
+    systemfonts
 LazyData: true
 Roxygen: list(markdown = TRUE)
 Config/roxygen2/version: 8.1.2

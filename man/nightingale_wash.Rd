@@ -8,7 +8,7 @@ nightingale_wash(
   data = watercoxcomb::nightingale,
   palette = nightingale_palette(),
   seed = 1858,
-  family = "serif",
+  family = script_font(),
   notes = TRUE,
   stains = TRUE,
   age = 0.6
@@ -22,9 +22,9 @@ nightingale_wash(
 \item{seed}{Random seed, so a painting can be reproduced exactly. The
 random-number state is restored afterwards.}
 
-\item{family}{Font family for the lettering. A script font such as
-\code{"Snell Roundhand"} or \code{"Apple Chancery"} looks closest to the
-original, where the device supports it.}
+\item{family}{Font family for the lettering. The default,
+\code{\link[=script_font]{script_font()}}, uses Snell Roundhand where it is installed (macOS) and
+otherwise the free Pinyon Script font bundled with the package.}
 
 \item{notes}{Whether to letter Nightingale's explanatory notes.}
 

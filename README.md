@@ -14,10 +14,21 @@ figures:
 remotes::install_github("UgoBruzadin/watercoxcomb")
 
 library(watercoxcomb)
-png("nightingale.png", width = 1760, height = 1210, res = 130, type = "cairo")
-nightingale_wash(family = "Snell Roundhand")   # or "serif", "Apple Chancery", ...
+ragg::agg_png("nightingale.png", width = 1760, height = 1210, res = 130)
+nightingale_wash()   # or family = "serif", "Apple Chancery", ...
 dev.off()
 ```
+
+### Fonts
+
+The lettering is Snell Roundhand, which comes with macOS. Elsewhere
+`script_font()` falls back to Pinyon Script, a free look-alike that ships
+with the package (SIL Open Font License), and `nightingale_wash()` uses it
+automatically. It is loaded for the session, which works on 'ragg' devices
+(`ragg::agg_png()`, `ggsave()` when ragg is installed, RStudio's AGG
+backend). For any other device, install it once with
+`install_script_font()`. Use `family = script_font()` to letter your own
+roses the same way.
 
 ## ggplot2
 

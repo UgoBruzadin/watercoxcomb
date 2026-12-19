@@ -9,6 +9,11 @@ pip install numpy matplotlib
 python watercoxcomb.py nightingale.png     # paints the figure above
 ```
 
+The lettering is Snell Roundhand, which comes with macOS. On Windows and
+Linux, `script_font()` falls back to Pinyon Script, a free look-alike in
+`fonts/` (SIL Open Font License), so copy that folder along with
+`watercoxcomb.py`. Use `family=wc.script_font()` for your own charts.
+
 ## Any matplotlib figure
 
 Make the chart as usual, then call `watercolor(fig)` last. Bars, histograms, pies and filled areas become washes. Lines become brush strokes, and scatter points and markers become drops. Axes and text stay as ink.

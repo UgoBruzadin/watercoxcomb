@@ -66,9 +66,9 @@ watercolor_pal <- function() {
 #' @param palette Colours, shaped like [nightingale_palette()].
 #' @param seed Random seed, so a painting can be reproduced exactly. The
 #'   random-number state is restored afterwards.
-#' @param family Font family for the lettering. A script font such as
-#'   `"Snell Roundhand"` or `"Apple Chancery"` looks closest to the
-#'   original, where the device supports it.
+#' @param family Font family for the lettering. The default,
+#'   [script_font()], uses Snell Roundhand where it is installed (macOS) and
+#'   otherwise the free Pinyon Script font bundled with the package.
 #' @param notes Whether to letter Nightingale's explanatory notes.
 #' @param stains Whether to add the accidents of a working sheet: a flick of
 #'   paint, a dry-brush test stroke in the margin, and the like.
@@ -81,7 +81,7 @@ watercolor_pal <- function() {
 #' @export
 nightingale_wash <- function(data = watercoxcomb::nightingale,
                              palette = nightingale_palette(), seed = 1858,
-                             family = "serif", notes = TRUE, stains = TRUE,
+                             family = script_font(), notes = TRUE, stains = TRUE,
                              age = 0.6) {
   with_seed(seed, draw_nightingale(data, palette, family, notes, stains, age))
 }
