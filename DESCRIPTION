@@ -1,6 +1,6 @@
 Package: watercoxcomb
 Title: Watercolor Coxcombs in the Style of Florence Nightingale
-Version: 0.3.0
+Version: 0.4.0
 Authors@R: person("Ugo", "Bruzadin Nunes", role = c("aut", "cre"),
     email = "25592470+UgoBruzadin@users.noreply.github.com")
 Description: Paints area-true polar area diagrams ("coxcombs" or rose

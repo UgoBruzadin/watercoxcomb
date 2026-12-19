@@ -59,6 +59,8 @@ splatter <- function(x = NULL, y = NULL, col, spread = 0.6, n = 40, size = 0.03,
 #' @param width Brush width in user units.
 #' @param dry How dry the brush is, from 0 (wet) to 1 (very dry).
 #' @param density Amount of pigment.
+#' @param taper Swell and taper the stroke like a brush lifting off. Use
+#'   `FALSE` for an even line, as for the lines of a chart.
 #' @param canvas,draw As in [wash_polygon()].
 #' @return The canvas, invisibly.
 #' @examples
@@ -67,10 +69,13 @@ splatter <- function(x = NULL, y = NULL, col, spread = 0.6, n = 40, size = 0.03,
 #' graphics::par(cv$oldpar)
 #' @export
 brush_stroke <- function(x, y, col, width = 0.15, dry = 0.5, density = 0.8,
-                         canvas = current_canvas(), draw = TRUE) {
+                         taper = TRUE, canvas = current_canvas(), draw = TRUE) {
   cv <- canvas
   # Resample the path finely so the stroke is smooth.
   s <- c(0, cumsum(sqrt(diff(x)^2 + diff(y)^2)))
+  keep <- c(TRUE, diff(s) > 0)                     # drop repeated vertices
+  x <- x[keep]; y <- y[keep]; s <- s[keep]
+  if (length(s) < 2) return(invisible(cv))
   at <- seq(0, s[length(s)], length.out = max(2, ceiling(s[length(s)] * cv$res / 3)))
   px <- stats::approx(s, x, at)$y; py <- stats::approx(s, y, at)$y
   m <- width * 1.5
@@ -80,18 +85,28 @@ brush_stroke <- function(x, y, col, width = 0.15, dry = 0.5, density = 0.8,
   # Distance to the path and position along it (for pressure and streaks).
   best <- matrix(Inf, nrow(b$X), ncol(b$X))
   along <- across <- matrix(0, nrow(b$X), ncol(b$X))
+  xs <- b$X[1, ]; ys <- b$Y[, 1]
   for (i in seq_len(length(px) - 1)) {
     ex <- px[i + 1] - px[i]; ey <- py[i + 1] - py[i]; l2 <- ex^2 + ey^2
     if (l2 == 0) next
-    t <- pmin(pmax(((b$X - px[i]) * ex + (b$Y - py[i]) * ey) / l2, 0), 1)
-    dx <- b$X - px[i] - t * ex; dy <- b$Y - py[i] - t * ey
-    d2 <- dx^2 + dy^2; closer <- d2 < best
-    best[closer] <- d2[closer]
-    along[closer] <- (at[i] + t[closer] * sqrt(l2)) / at[length(at)]
-    across[closer] <- ((dx * ey - dy * ex) / sqrt(l2))[closer]
+    # Only pixels near this segment can be closest to it.
+    cj <- which(xs >= min(px[i], px[i + 1]) - m & xs <= max(px[i], px[i + 1]) + m)
+    ri <- which(ys >= min(py[i], py[i + 1]) - m & ys <= max(py[i], py[i + 1]) + m)
+    if (!length(cj) || !length(ri)) next
+    X <- b$X[ri, cj, drop = FALSE]; Y <- b$Y[ri, cj, drop = FALSE]
+    t <- pmin(pmax(((X - px[i]) * ex + (Y - py[i]) * ey) / l2, 0), 1)
+    dx <- X - px[i] - t * ex; dy <- Y - py[i] - t * ey
+    d2 <- dx^2 + dy^2
+    bw <- best[ri, cj, drop = FALSE]; closer <- d2 < bw
+    bw[closer] <- d2[closer]; best[ri, cj] <- bw
+    a <- along[ri, cj, drop = FALSE]
+    a[closer] <- (at[i] + t[closer] * sqrt(l2)) / at[length(at)]; along[ri, cj] <- a
+    a <- across[ri, cj, drop = FALSE]
+    a[closer] <- ((dx * ey - dy * ex) / sqrt(l2))[closer]; across[ri, cj] <- a
   }
   # Pressure: the stroke swells, then lifts off with a tapered tail.
-  pressure <- sin(pi * pmin(along * 1.15, 1))^0.4 * (1 - 0.3 * along)
+  pressure <- if (taper) sin(pi * pmin(along * 1.15, 1))^0.4 * (1 - 0.3 * along)
+              else 1 - 0.15 * along
   half <- 0.5 * width * pmax(pressure, 0.05)
   dn <- half - sqrt(best) + 0.08 * width * edge_noise(cv, b)
   cover <- smoothstep(-0.8 / cv$res, 0.8 / cv$res, dn)

@@ -9,7 +9,26 @@ pip install numpy matplotlib
 python watercoxcomb.py nightingale.png     # paints the figure above
 ```
 
-## Use it on your own data
+## Any matplotlib figure
+
+Make the chart as usual, then call `watercolor(fig)` last. Bars, histograms, pies and filled areas become washes. Lines become brush strokes, and scatter points and markers become drops. Axes and text stay as ink.
+
+```python
+import matplotlib.pyplot as plt
+import watercoxcomb as wc
+
+wc.use_style()                       # pigment colours, ink lettering
+fig, ax = plt.subplots(figsize=(6, 4))
+ax.bar(["a", "b", "c"], [3, 5, 2])
+ax.plot([0, 1, 2], [2, 4, 3], marker="o")
+fig.tight_layout()
+wc.watercolor(fig)                   # after the legend and layout
+fig.savefig("painted.png")
+```
+
+![Plain matplotlib charts, repainted](any_chart.png)
+
+## Rose charts
 
 ```python
 import watercoxcomb as wc

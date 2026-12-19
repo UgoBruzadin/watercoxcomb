@@ -11,6 +11,7 @@ brush_stroke(
   width = 0.15,
   dry = 0.5,
   density = 0.8,
+  taper = TRUE,
   canvas = current_canvas(),
   draw = TRUE
 )
@@ -25,6 +26,9 @@ brush_stroke(
 \item{dry}{How dry the brush is, from 0 (wet) to 1 (very dry).}
 
 \item{density}{Amount of pigment.}
+
+\item{taper}{Swell and taper the stroke like a brush lifting off. Use
+\code{FALSE} for an even line, as for the lines of a chart.}
 
 \item{canvas, draw}{As in \code{\link[=wash_polygon]{wash_polygon()}}.}
 }

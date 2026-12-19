@@ -1,3 +1,13 @@
+# watercoxcomb 0.4.0
+
+* New `watercolor()`: repaints any ggplot. Filled shapes become washes,
+  lines become brush strokes and points become drops, all on one sheet of
+  paper. Axes, text and guides stay as ink. It comes with `theme_paper()` and
+  `scale_colour_watercolor()`.
+* `brush_stroke()` gains `taper =`.
+* Dense polygons are thinned before painting, and brush strokes only
+  compute the pixels near each segment, so both are much faster.
+
 # watercoxcomb 0.3.0
 
 * New `geom_coxcomb_watercolor()`: area-true watercolor roses in ggplot2,

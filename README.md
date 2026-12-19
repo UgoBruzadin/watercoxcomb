@@ -49,6 +49,21 @@ The painting is rendered when the plot is drawn, at the device's
 resolution. Use the default Cartesian coordinates, not `coord_polar()`: the
 geom lays out the rose itself so it can keep the wedges area-true.
 
+## Any ggplot
+
+`watercolor()` repaints an ordinary ggplot. Bars, areas, ribbons, violins and polygons become washes. Lines become brush strokes, and points become drops. Legend keys are painted too, and axes and text stay as ink.
+
+```r
+p <- ggplot(mpg, aes(class, hwy, fill = class)) +
+  geom_violin(colour = NA) +
+  scale_fill_watercolor()
+watercolor(p)                       # print it, or ggsave() it
+```
+
+![Four ordinary ggplots, repainted](man/figures/any-ggplot.png)
+
+`theme_paper()` (the default `theme =`) clears the backgrounds so the paper shows through. Use `scale_fill_watercolor()` and `scale_colour_watercolor()` for pigment colours. Python has the same feature: [`watercolor(fig)`](python/) for any matplotlib figure.
+
 ## Base graphics and your own data
 
 `coxcomb_wash()` paints any table of non-negative values. Each row is a

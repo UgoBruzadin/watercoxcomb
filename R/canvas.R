@@ -112,6 +112,18 @@ sdf_polygon <- function(X, Y, x, y) {
   ifelse(inside, 1, -1) * sqrt(dmin)
 }
 
+# Drop vertices closer than `tol` to the last one kept: dense outlines (a
+# violin has ~1000 vertices) cost far more than they show at pixel scale.
+thin_polygon <- function(x, y, tol) {
+  if (length(x) < 60) return(list(x = x, y = y))
+  keep <- logical(length(x)); keep[1] <- TRUE
+  lx <- x[1]; ly <- y[1]; tol2 <- tol^2
+  for (i in 2:length(x)) {
+    if ((x[i] - lx)^2 + (y[i] - ly)^2 >= tol2) { keep[i] <- TRUE; lx <- x[i]; ly <- y[i] }
+  }
+  list(x = x[keep], y = y[keep])
+}
+
 polygon_area <- function(x, y) abs(sum(x * c(y[-1], y[1]) - c(x[-1], x[1]) * y)) / 2
 
 # A fresh random mix of the canvas's two edge-noise fields.
@@ -158,6 +170,7 @@ wash_polygon <- function(x, y, col, density = 0.8, edge = 0.9, roughness = 1,
                          blooms = NA, granulation = 0.35,
                          canvas = current_canvas(), draw = TRUE) {
   cv <- canvas
+  th <- thin_polygon(x, y, 1 / cv$res); x <- th$x; y <- th$y
   size <- sqrt(polygon_area(x, y))
   if (size <= 0) return(invisible(cv))
   amp <- roughness * (0.003 * size + 0.8 / cv$res)

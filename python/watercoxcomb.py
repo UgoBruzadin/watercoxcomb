@@ -36,9 +36,12 @@ if __name__ == "__main__":
     matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
-from matplotlib.colors import to_hex, to_rgb
+from matplotlib.collections import Collection, PathCollection
+from matplotlib.colors import to_hex, to_rgb, to_rgba
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
-__all__ = ["Canvas", "sheet", "PALETTE", "WATERCOLORS", "watercolor_pal",
+__all__ = ["Canvas", "sheet", "watercolor", "use_style", "PALETTE", "WATERCOLORS", "watercolor_pal",
            "NIGHTINGALE", "nightingale", "pick_font"]
 
 PALETTE = {
@@ -143,6 +146,20 @@ def _sdf_polygon(X, Y, x, y):
             inside ^= ((ay > Y) != (y[i] > Y)) & (X < ex * (Y - ay) / ey + ax)
             j = i
     return np.where(inside, 1.0, -1.0) * np.sqrt(dmin)
+
+
+def _thin_polygon(x, y, tol):
+    """Drop vertices closer than `tol` to the last one kept."""
+    if len(x) < 60:
+        return x, y
+    keep = np.zeros(len(x), bool)
+    keep[0] = True
+    lx, ly, tol2 = x[0], y[0], tol * tol
+    for i in range(1, len(x)):
+        if (x[i] - lx) ** 2 + (y[i] - ly) ** 2 >= tol2:
+            keep[i] = True
+            lx, ly = x[i], y[i]
+    return x[keep], y[keep]
 
 
 def _polygon_area(x, y):
@@ -319,7 +336,7 @@ class Canvas:
         blooms : number of backruns; None picks 0 to 2 at random.
         granulation : how much pigment settles into the paper grain, 0 to 1.
         """
-        x, y = np.asarray(x, float), np.asarray(y, float)
+        x, y = _thin_polygon(np.asarray(x, float), np.asarray(y, float), 1 / self.res)
         res, rng = self.res, self.rng
         size = np.sqrt(_polygon_area(x, y))
         if size <= 0:
@@ -389,8 +406,9 @@ class Canvas:
                               * (0.55 + 0.9 * rim) * cover, color, 0.3)
         return self
 
-    def stroke(self, x, y, color, width=0.15, dry=0.5, density=0.8):
-        """Drag a brush along a path. `dry` near 1 gives dry-brush streaks."""
+    def stroke(self, x, y, color, width=0.15, dry=0.5, density=0.8, taper=True):
+        """Drag a brush along a path. `dry` near 1 gives dry-brush streaks.
+        With taper=False the stroke keeps its width to the ends (chart lines)."""
         rng, res = self.rng, self.res
         x, y = np.asarray(x, float), np.asarray(y, float)
         s = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]
@@ -404,20 +422,31 @@ class Canvas:
         best = np.full(X.shape, np.inf)
         along = np.zeros(X.shape)
         across = np.zeros(X.shape)
+        xs, ys = X[0], Y[:, 0]
         for i in range(len(px) - 1):
             ex, ey = px[i + 1] - px[i], py[i + 1] - py[i]
             l2 = ex * ex + ey * ey
             if l2 == 0:
                 continue
-            t = np.clip(((X - px[i]) * ex + (Y - py[i]) * ey) / l2, 0, 1)
-            dx, dy = X - px[i] - t * ex, Y - py[i] - t * ey
+            # Only pixels near this segment can be closest to it.
+            cj = np.flatnonzero((xs >= min(px[i], px[i + 1]) - m) & (xs <= max(px[i], px[i + 1]) + m))
+            ri = np.flatnonzero((ys >= min(py[i], py[i + 1]) - m) & (ys <= max(py[i], py[i + 1]) + m))
+            if not len(cj) or not len(ri):
+                continue
+            w = (slice(ri[0], ri[-1] + 1), slice(cj[0], cj[-1] + 1))
+            Xw, Yw = X[w], Y[w]
+            t = np.clip(((Xw - px[i]) * ex + (Yw - py[i]) * ey) / l2, 0, 1)
+            dx, dy = Xw - px[i] - t * ex, Yw - py[i] - t * ey
             d2 = dx * dx + dy * dy
-            closer = d2 < best
-            best[closer] = d2[closer]
-            along[closer] = ((at[i] + t * np.sqrt(l2)) / at[-1])[closer]
-            across[closer] = ((dx * ey - dy * ex) / np.sqrt(l2))[closer]
+            closer = d2 < best[w]
+            best[w][closer] = d2[closer]
+            along[w][closer] = ((at[i] + t * np.sqrt(l2)) / at[-1])[closer]
+            across[w][closer] = ((dx * ey - dy * ex) / np.sqrt(l2))[closer]
         # Pressure: the stroke swells, then lifts off with a tapered tail.
-        pressure = np.sin(np.pi * np.minimum(along * 1.15, 1)) ** 0.4 * (1 - 0.3 * along)
+        if taper:
+            pressure = np.sin(np.pi * np.minimum(along * 1.15, 1)) ** 0.4 * (1 - 0.3 * along)
+        else:
+            pressure = 1 - 0.15 * along
         half = 0.5 * width * np.maximum(pressure, 0.05)
         dn = half - np.sqrt(best) + 0.08 * width * self._edge_noise(rs, cs)
         cover = _smoothstep(-0.8 / res, 0.8 / res, dn)
@@ -562,6 +591,132 @@ def sheet(xlim, ylim, width=10.0, dpi=130, res=None, **kw):
     if res is None:
         res = min(width * dpi / xr, 2400 / xr)
     return Canvas(xlim, ylim, res=res, ax=ax, **kw)
+
+
+# --------------------------------------------------------------------------
+# Any matplotlib figure
+# --------------------------------------------------------------------------
+
+def use_style(family="serif", ink=PALETTE["ink"], paper=PALETTE["paper"]):
+    """Set matplotlib defaults that suit painted charts: pigment colour cycle,
+    italic serif ink lettering, no top/right spines, no legend frame."""
+    from cycler import cycler
+    plt.rcParams.update({
+        "font.family": family, "font.style": "italic",
+        "text.color": ink, "axes.labelcolor": ink, "axes.edgecolor": ink,
+        "xtick.color": ink, "ytick.color": ink, "axes.titlecolor": ink,
+        "axes.prop_cycle": cycler(color=WATERCOLORS),
+        "axes.facecolor": "none", "figure.facecolor": paper,
+        "savefig.facecolor": paper, "axes.spines.top": False,
+        "axes.spines.right": False, "legend.frameon": False,
+        "axes.linewidth": 0.9, "lines.linewidth": 2.2,
+        "patch.edgecolor": "none", "patch.linewidth": 0,
+    })
+
+
+def _circle(x, y, r, n=24):
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    return x + r * np.cos(a), y + r * np.sin(a)
+
+
+def watercolor(fig=None, seed=1, color=PALETTE["paper"], age=0.3, grain=0.6,
+               edges=True, density=0.75, granulation=0.35, roughness=0.5, dry=0.15,
+               res=None):
+    """Repaint a finished matplotlib figure in watercolor.
+
+    Every filled shape (bars, histograms, pies, fill_between and stackplot
+    areas, violins, any Patch or PolyCollection) becomes a wash; lines become
+    brush strokes; scatter points and markers become drops. All of it is
+    painted onto one sheet of paper behind the whole figure, so washes glaze
+    where they overlap. Axes, ticks, text and the legend's text stay as ink.
+
+    Call it last, after the legend and layout (tight_layout etc.) are set;
+    the painted shapes replace the originals, which are hidden.
+    Returns the Canvas.
+    """
+    fig = fig or plt.gcf()
+    fig.canvas.draw()                       # freeze the layout
+    W, H = fig.get_size_inches()
+    dpi = fig.dpi
+    res = res or min(dpi, 2400 / W)
+    cv = Canvas((0, W), (0, H), res=res, color=color, age=age, grain=grain,
+                edges=edges, seed=seed)
+
+    def wash(xy, rgba, **kw):
+        xy = np.asarray(xy, float) / dpi    # display pixels -> inches
+        if len(xy) >= 3 and np.isfinite(xy).all():
+            cv.wash(xy[:, 0], xy[:, 1], rgba[:3], density=density * rgba[3],
+                    granulation=granulation, roughness=roughness, **kw)
+
+    def drops(xy, size_pt, rgbas):
+        for i, (x, y) in enumerate(np.asarray(xy, float)):
+            rgba = rgbas[i % len(rgbas)]
+            if rgba[3] == 0 or not np.isfinite([x, y]).all():
+                continue
+            r = max(size_pt[i % len(size_pt)], 1) / 2 / 72
+            cx, cy = _circle(x / dpi, y / dpi, r)
+            cv.wash(cx, cy, rgba[:3], density=density * rgba[3] * 1.1,
+                    granulation=granulation, blooms=0, edge=1.2)
+
+    for ax in [a for a in fig.axes if a.get_label() != "watercolor-paper"]:
+        items = list(ax.patches) + list(ax.collections) + list(ax.lines)
+        leg = ax.get_legend()
+        if leg is not None:
+            items += list(leg.get_patches()) + list(leg.get_lines())
+            items += [h for h in getattr(leg, "legend_handles", [])
+                      if isinstance(h, Collection)]
+        for art in items:
+            if not art.get_visible():
+                continue
+            if isinstance(art, Patch):
+                fc = to_rgba(art.get_facecolor())
+                if fc[3] == 0:
+                    continue
+                for poly in art.get_path().to_polygons(art.get_transform()):
+                    wash(poly, fc)
+            elif isinstance(art, PathCollection):          # scatter
+                offs = art.get_offset_transform().transform(art.get_offsets())
+                sizes = np.sqrt(art.get_sizes()) if len(art.get_sizes()) else [6.0]
+                fcs = art.get_facecolors()
+                if not len(fcs):
+                    continue
+                drops(offs, sizes, fcs)
+            elif isinstance(art, Collection):
+                fcs = art.get_facecolors()
+                if not len(fcs):
+                    continue                                  # e.g. LineCollection
+                for i, path in enumerate(art.get_paths()):
+                    fc = fcs[i % len(fcs)]
+                    if fc[3] == 0:
+                        continue
+                    for poly in path.to_polygons(art.get_transform()):
+                        wash(poly, fc)
+            elif isinstance(art, Line2D):
+                xy = art.get_transform().transform(art.get_xydata()) / dpi
+                xy = xy[np.isfinite(xy).all(axis=1)]
+                rgba = to_rgba(art.get_color(), art.get_alpha())
+                if art.get_linestyle() not in ("None", "none", "", " ") and len(xy) > 1:
+                    cv.stroke(xy[:, 0], xy[:, 1], rgba[:3], width=art.get_linewidth() / 72 * 1.3,
+                              dry=dry, density=density * 1.7 * rgba[3], taper=False)
+                if art.get_marker() not in (None, "None", "none", "", " "):
+                    mfc = to_rgba(art.get_markerfacecolor(), art.get_alpha())
+                    drops(xy * dpi, [art.get_markersize()], [mfc])
+            else:
+                continue
+            art.set_visible(False)
+
+    bg = fig.add_axes((0, 0, 1, 1), zorder=-10, label="watercolor-paper")
+    bg.set_axis_off()
+    bg.imshow(cv.render(), extent=(0, W, 0, H), origin="upper",
+              interpolation="bilinear", aspect="auto")
+    bg.set_xlim(0, W)
+    bg.set_ylim(0, H)
+    for ax in fig.axes:
+        if ax is not bg:
+            ax.patch.set_alpha(0)
+    fig.patch.set_alpha(0)
+    cv.ax = bg
+    return cv
 
 
 # --------------------------------------------------------------------------
