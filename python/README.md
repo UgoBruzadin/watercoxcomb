@@ -28,6 +28,26 @@ fig.savefig("painted.png")
 
 ![Plain matplotlib charts, repainted](any_chart.png)
 
+## Watch it being painted
+
+Paint with `record=True`, then `animate()` replays every brush mark as a
+video (`.mp4`, needs ffmpeg) or a `.gif`. Each wash goes down from the top
+with a wet front, each stroke follows the brush, and wet paint pales as it
+dries while pigment gathers at the rims. The ink starts as a faint
+underdrawing and is inked in at the end.
+
+```python
+cv = wc.watercolor(fig, record=True)       # any matplotlib figure
+wc.animate(cv, "chart.mp4", seconds=10)
+
+wc.nightingale("nightingale.png", video="nightingale.mp4")
+```
+
+Recording leaves the finished picture exactly the same. A 12-second video
+of the Nightingale sheet takes about a minute.
+
+![Nightingale's diagram being painted](painting.gif)
+
 ## Rose charts
 
 ```python

@@ -1,6 +1,6 @@
 """Plain matplotlib charts, repainted in watercolor with one call.
 
-    python any_chart.py [out.png]
+    python any_chart.py [out.png] [--video]
 """
 
 import os
@@ -16,7 +16,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import watercoxcomb as wc  # noqa: E402
 
-out = sys.argv[1] if len(sys.argv) > 1 else "any_chart.png"
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+out = args[0] if args else "any_chart.png"
 wc.use_style(family=wc.pick_font("Baskerville", "Georgia", "serif"))
 
 d = np.array([r[2:] for r in wc.NIGHTINGALE])
@@ -63,6 +64,11 @@ fig.suptitle("Causes of Mortality in the Army in the East, 1854-56", fontsize=17
 fig.tight_layout()
 
 t0 = time.time()
-wc.watercolor(fig, seed=7)
+video = "--video" in sys.argv                    # also film it being painted
+cv = wc.watercolor(fig, seed=7, record=video)
 fig.savefig(out)
 print(f"wrote {out}; painted in {time.time() - t0:.1f}s")
+if video:
+    mp4 = out.rsplit(".", 1)[0] + ".mp4"
+    wc.animate(cv, mp4, seconds=10)
+    print(f"wrote {mp4}")

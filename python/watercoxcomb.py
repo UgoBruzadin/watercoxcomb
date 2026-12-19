@@ -41,7 +41,7 @@ from matplotlib.colors import to_hex, to_rgb, to_rgba
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-__all__ = ["Canvas", "sheet", "watercolor", "use_style", "PALETTE", "WATERCOLORS", "watercolor_pal",
+__all__ = ["Canvas", "sheet", "watercolor", "animate", "use_style", "PALETTE", "WATERCOLORS", "watercolor_pal",
            "NIGHTINGALE", "nightingale", "pick_font"]
 
 PALETTE = {
@@ -195,11 +195,17 @@ class Canvas:
     edges : darken the sheet toward its edges.
     seed : random seed, so a painting can be reproduced exactly.
     ax : optional matplotlib Axes to draw on.
+    record : keep every brush mark, in order, so `animate()` can replay the
+        painting. Costs memory; the finished picture is the same either way.
     """
 
     def __init__(self, xlim, ylim, res=100, color=PALETTE["paper"], age=0.5,
-                 grain=0.6, edges=True, seed=None, ax=None):
+                 grain=0.6, edges=True, seed=None, ax=None, record=False):
         self.rng = rng = np.random.default_rng(seed)
+        self.events = [] if record else None
+        self._op = 0                                  # one per brush mark
+        self._trng = np.random.default_rng(None if seed is None else seed + 7)
+        self.image = None
         self.ax = ax
         self.xlim, self.ylim = tuple(xlim), tuple(ylim)
         self.res = res
@@ -315,8 +321,18 @@ class Canvas:
         phi = self.rng.uniform(0, 2 * np.pi)
         return np.cos(phi) * self.edge1[rs, cs] + np.sin(phi) * self.edge2[rs, cs]
 
-    def _add_pigment(self, rs, cs, dens, color, granulation):
+    def _add_pigment(self, rs, cs, dens, color, granulation, flat=None, t=None):
+        """Add pigment to a block. When recording, also keep `flat` (the wet
+        wash before pigment drifts to its rim and backruns form) and `t`
+        (when, from 0 to 1 within the mark, the brush reaches each pixel)."""
         key = to_hex(color)
+        if self.events is not None:
+            final = np.maximum(dens, 0)
+            self.events.append({
+                "op": self._op, "key": key, "rs": rs, "cs": cs, "final": final,
+                "flat": final if flat is None else np.maximum(flat, 0),
+                "t": np.zeros(final.shape) if t is None else np.clip(t, 0, 1),
+            })
         p = self.pigments.get(key)
         if p is None:
             p = self.pigments[key] = {
@@ -336,6 +352,7 @@ class Canvas:
         blooms : number of backruns; None picks 0 to 2 at random.
         granulation : how much pigment settles into the paper grain, 0 to 1.
         """
+        self._op += 1
         x, y = _thin_polygon(np.asarray(x, float), np.asarray(y, float), 1 / self.res)
         res, rng = self.res, self.rng
         size = np.sqrt(_polygon_area(x, y))
@@ -370,7 +387,18 @@ class Canvas:
             wb = w * 0.8
             dens = (dens * (1 - 0.5 * _smoothstep(-wb, wb, db))
                     + density * 0.9 * np.exp(-np.abs(db) / wb))
-        self._add_pigment(rs, cs, dens * cover, color, granulation)
+        flat = t = None
+        if self.events is not None:
+            # The wash is laid from the top down, the wet front a little ragged.
+            a = self._trng.normal(0, 0.35)
+            proj = np.sin(a) * X - np.cos(a) * Y
+            inside = proj[cover > 0.5]
+            lo, hi = (inside.min(), inside.max()) if inside.size else (proj.min(), proj.max())
+            ph = self._trng.uniform(0, 2 * np.pi)
+            t = ((proj - lo) / max(hi - lo, 1e-9)
+                 + 0.06 * (np.cos(ph) * self.edge1[rs, cs] + np.sin(ph) * self.edge2[rs, cs]))
+            flat = density * (1 + 0.22 * body) * cover
+        self._add_pigment(rs, cs, dens * cover, color, granulation, flat, t)
         return self
 
     def rect(self, x0, y0, x1, y1, color, **kw):
@@ -380,6 +408,7 @@ class Canvas:
     def splatter(self, x=None, y=None, color=PALETTE["wounds"], spread=0.6, n=40,
                  size=0.03, density=0.9):
         """Flick a loaded brush at the paper: drops, satellites and streaks."""
+        self._op += 1
         rng, res = self.rng, self.res
         if x is None:
             x = rng.uniform(*self.xlim)
@@ -409,6 +438,7 @@ class Canvas:
     def stroke(self, x, y, color, width=0.15, dry=0.5, density=0.8, taper=True):
         """Drag a brush along a path. `dry` near 1 gives dry-brush streaks.
         With taper=False the stroke keeps its width to the ends (chart lines)."""
+        self._op += 1
         rng, res = self.rng, self.res
         x, y = np.asarray(x, float), np.asarray(y, float)
         s = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]
@@ -457,16 +487,22 @@ class Canvas:
                             - 2.2 * (dryness - 0.5))
         rim = np.exp(-np.maximum(dn, 0) / (0.12 * width))
         dens = density * (1 + 0.5 * rim * (1 - dry)) * ((1 - dry) + dry * catch) * cover
-        self._add_pigment(rs, cs, dens, color, 0.4)
+        flat = None
+        if self.events is not None:
+            flat = density * ((1 - dry) + dry * catch) * cover
+        self._add_pigment(rs, cs, dens, color, 0.4, flat, along)
         return self
 
     # ---- output ----------------------------------------------------------
 
-    def render(self):
-        """Composite every pigment over the paper: an (nr, nc, 3) sRGB array."""
+    def render(self, dens=None):
+        """Composite every pigment over the paper: an (nr, nc, 3) sRGB array.
+        `dens` optionally replaces the densities ({colour key: array})."""
         ks = _ks_of(self.paper)
-        for p in self.pigments.values():
-            d = p["dens"]
+        for key, p in self.pigments.items():
+            d = p["dens"] if dens is None else dens.get(key)
+            if d is None:
+                continue
             if p["gran"] > 0:   # pigment settles into hollows and flocculates
                 d = d * np.maximum(0, 1 - p["gran"] * (0.45 * self.tooth - 0.3 * self.floc))
             ks = ks + d[..., None] * p["ks"]
@@ -475,8 +511,10 @@ class Canvas:
     def show(self, ax=None):
         """Draw the painted sheet into `ax` (beneath any ink)."""
         ax = ax or self.ax
-        ax.imshow(self.render(), extent=(*self.xlim, *self.ylim), origin="upper",
-                  interpolation="bilinear", zorder=0, aspect="equal")
+        if self.image is not None and self.image.axes is ax:
+            self.image.remove()
+        self.image = ax.imshow(self.render(), extent=(*self.xlim, *self.ylim), origin="upper",
+                               interpolation="bilinear", zorder=0, aspect="equal")
         ax.set_xlim(*self.xlim)
         ax.set_ylim(*self.ylim)
         return ax
@@ -621,7 +659,7 @@ def _circle(x, y, r, n=24):
 
 def watercolor(fig=None, seed=1, color=PALETTE["paper"], age=0.3, grain=0.6,
                edges=True, density=0.75, granulation=0.35, roughness=0.5, dry=0.15,
-               res=None):
+               res=None, record=False):
     """Repaint a finished matplotlib figure in watercolor.
 
     Every filled shape (bars, histograms, pies, fill_between and stackplot
@@ -632,6 +670,7 @@ def watercolor(fig=None, seed=1, color=PALETTE["paper"], age=0.3, grain=0.6,
 
     Call it last, after the legend and layout (tight_layout etc.) are set;
     the painted shapes replace the originals, which are hidden.
+    With record=True the brush marks are kept for `animate()`.
     Returns the Canvas.
     """
     fig = fig or plt.gcf()
@@ -640,7 +679,7 @@ def watercolor(fig=None, seed=1, color=PALETTE["paper"], age=0.3, grain=0.6,
     dpi = fig.dpi
     res = res or min(dpi, 2400 / W)
     cv = Canvas((0, W), (0, H), res=res, color=color, age=age, grain=grain,
-                edges=edges, seed=seed)
+                edges=edges, seed=seed, record=record)
 
     def wash(xy, rgba, **kw):
         xy = np.asarray(xy, float) / dpi    # display pixels -> inches
@@ -707,8 +746,8 @@ def watercolor(fig=None, seed=1, color=PALETTE["paper"], age=0.3, grain=0.6,
 
     bg = fig.add_axes((0, 0, 1, 1), zorder=-10, label="watercolor-paper")
     bg.set_axis_off()
-    bg.imshow(cv.render(), extent=(0, W, 0, H), origin="upper",
-              interpolation="bilinear", aspect="auto")
+    cv.image = bg.imshow(cv.render(), extent=(0, W, 0, H), origin="upper",
+                         interpolation="bilinear", aspect="auto")
     bg.set_xlim(0, W)
     bg.set_ylim(0, H)
     for ax in fig.axes:
@@ -717,6 +756,144 @@ def watercolor(fig=None, seed=1, color=PALETTE["paper"], age=0.3, grain=0.6,
     fig.patch.set_alpha(0)
     cv.ax = bg
     return cv
+
+
+# --------------------------------------------------------------------------
+# Animation
+# --------------------------------------------------------------------------
+
+def _ink_artists(fig, skip):
+    """Everything drawn on top of the paint: lines, text, spines, ticks."""
+    from matplotlib.text import Text
+    out = []
+    for a in fig.findobj(lambda a: isinstance(a, (Line2D, Text, Patch, Collection))):
+        if a in skip or not a.get_visible():
+            continue
+        if isinstance(a, Patch) and a.get_facecolor()[3] == 0 and a.get_edgecolor()[3] == 0:
+            continue
+        if isinstance(a, Text) and not a.get_text():
+            continue
+        out.append((a, 1.0 if a.get_alpha() is None else a.get_alpha()))
+    return out
+
+
+def animate(cv, path, seconds=10.0, fps=24, drying=0.9, hold=2.0, sketch=0.22,
+            dpi=None, progress=False):
+    """Replay a recorded painting as a video (.mp4 needs ffmpeg) or a .gif.
+
+    The canvas must have been painted with record=True (``Canvas``, ``sheet``,
+    ``watercolor(fig, record=True)`` or ``nightingale(video=...)``) and shown.
+
+    Each wash is laid from the top down with a soft wet front; each stroke
+    follows the path of the brush. Wet paint is darker and softer-edged; as
+    it dries it pales, pigment gathers at the rim and backruns bloom. The
+    ink starts as a faint underdrawing (``sketch`` opacity) and is inked in
+    at the end, then the finished sheet is held for ``hold`` seconds.
+
+    seconds : total length. drying : seconds a mark stays wet.
+    """
+    from matplotlib import animation
+
+    if cv.events is None:
+        raise ValueError("paint with record=True to animate")
+    if cv.image is None:
+        cv.show()
+    fig = cv.image.figure
+    ev = cv.events
+    if not ev:
+        raise ValueError("nothing was painted")
+
+    # Schedule the marks: each takes time in proportion to its size, and the
+    # next one starts before the last is finished, as a painter's hand would.
+    ops = {}
+    for e in ev:
+        n = float((e["final"] > 0.02).sum())
+        ops[e["op"]] = max(ops.get(e["op"], 0.0), n)
+    order = sorted(ops)
+    dur = {o: max(ops[o], 1.0) ** 0.35 for o in order}
+    start, t = {}, 0.0
+    for o in order:
+        start[o] = t
+        t += 0.55 * dur[o]
+    end_paint = max(start[o] + dur[o] for o in order)
+    ink_time = min(1.2, 0.15 * seconds)
+    lead = 0.4                                     # the bare sketch, briefly
+    span = seconds - hold - ink_time - lead - drying
+    if span <= 0:
+        raise ValueError("seconds too short for drying, ink and hold")
+    k = span / end_paint
+    for e in ev:
+        e["t0"] = lead + k * start[e["op"]]
+        e["d"] = k * dur[e["op"]]
+        e["wet"] = 1.2 * _box_blur(e["flat"], 3)   # wet paint: darker, softer
+    paint_done = lead + k * end_paint + drying
+
+    # Per-frame compositing, with everything that does not change cached:
+    # the paper's K/S, each pigment's granulation, and a lookup table from
+    # linear reflectance to 8-bit sRGB.
+    f32 = np.float32
+    ks_paper = _ks_of(cv.paper).astype(f32)
+    pig = {key: (p["ks"].astype(f32),
+                 (np.maximum(0, 1 - p["gran"] * (0.45 * cv.tooth - 0.3 * cv.floc)).astype(f32)
+                  if p["gran"] > 0 else None))
+           for key, p in cv.pigments.items()}
+    lut = np.round(255 * _lin_to_srgb(np.linspace(0, 1, 4096))).astype(np.uint8)
+
+    def composite(dens):
+        ks = ks_paper.copy()
+        for key, d in dens.items():
+            kp, g = pig[key]
+            d = d.astype(f32) if g is None else d.astype(f32) * g
+            ks += d[..., None] * kp
+        r = 1 + ks - np.sqrt(ks * ks + 2 * ks)
+        return lut[np.clip(r * 4095, 0, 4095).astype(np.int32)]
+
+    base = {key: np.zeros((cv.nr, cv.nc)) for key in cv.pigments}
+    active = list(range(len(ev)))
+    ink = _ink_artists(fig, {cv.image, fig.patch} | {a.patch for a in fig.axes})
+    n = int(round(seconds * fps))
+
+    def frame(i):
+        T = i / fps
+        dens = {key: b.copy() for key, b in base.items()}
+        keep = []
+        for j in active:
+            e = ev[j]
+            if T < e["t0"]:
+                keep.append(j)
+                continue
+            if T >= e["t0"] + e["d"] + drying:        # dry: bake it in
+                base[e["key"]][e["rs"], e["cs"]] += e["final"]
+                dens[e["key"]][e["rs"], e["cs"]] += e["final"]
+                continue
+            keep.append(j)
+            u = (T - e["t0"]) / e["d"]
+            laid = _smoothstep(e["t"] - 0.05, e["t"], u)
+            since = T - (e["t0"] + e["t"] * e["d"])
+            wet = 1 - _smoothstep(0, drying, since)
+            dens[e["key"]][e["rs"], e["cs"]] += laid * (wet * e["wet"] + (1 - wet) * e["final"])
+        active[:] = keep
+        cv.image.set_data(composite(dens))
+        a = sketch + (1 - sketch) * _smoothstep(paint_done, paint_done + ink_time, T)
+        for art, alpha in ink:
+            art.set_alpha(alpha * a)
+        if progress and i % fps == 0:
+            print(f"  frame {i}/{n}", flush=True)
+        return [cv.image]
+
+    if str(path).lower().endswith(".gif"):
+        writer = animation.PillowWriter(fps=fps)
+    else:
+        writer = animation.FFMpegWriter(
+            fps=fps, codec="libx264", bitrate=-1,
+            extra_args=["-pix_fmt", "yuv420p", "-crf", "20",
+                        "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2"])
+    anim = animation.FuncAnimation(fig, frame, frames=n, blit=False, repeat=False)
+    anim.save(path, writer=writer, dpi=dpi or fig.dpi)
+    for art, alpha in ink:                         # leave the figure as it was
+        art.set_alpha(None if alpha == 1.0 else alpha)
+    cv.image.set_data(cv.render())
+    return path
 
 
 # --------------------------------------------------------------------------
@@ -746,13 +923,14 @@ _MONTHS = {"Jan": "January", "Feb": "February", "Mar": "March", "Apr": "April",
 
 
 def nightingale(path="nightingale.png", seed=1858, family=None, notes=True,
-                stains=True, age=0.6):
-    """Paint Nightingale's 1858 'Diagram of the Causes of Mortality'."""
+                stains=True, age=0.6, video=None, seconds=12.0, fps=24):
+    """Paint Nightingale's 1858 'Diagram of the Causes of Mortality'.
+    Give `video` (an .mp4 or .gif path) to also film it being painted."""
     family = family or pick_font("Snell Roundhand", "Apple Chancery", "serif")
     pal = PALETTE
     ink = pal["ink"]
     cv = sheet((0, 16), (0, 11), width=13.5, dpi=130, seed=seed, age=age,
-               color=pal["paper"])
+               color=pal["paper"], record=video is not None)
     v = np.array([row[2:] for row in NIGHTINGALE])
     lab = []
     for m, yr, *_ in NIGHTINGALE:
@@ -800,6 +978,8 @@ def nightingale(path="nightingale.png", seed=1858, family=None, notes=True,
         for i, s in enumerate(lines):
             txt(0.9, 3.9 - i * 0.36, s, 9.8, "left")
     cv.save(path)
+    if video is not None:
+        animate(cv, video, seconds=seconds, fps=fps)
     plt.close(cv.ax.figure)
     return path
 

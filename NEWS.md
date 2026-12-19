@@ -4,6 +4,9 @@
   lines become brush strokes and points become drops, all on one sheet of
   paper. Axes, text and guides stay as ink. It comes with `theme_paper()` and
   `scale_colour_watercolor()`.
+* Python: `animate()` films a painting being made, mark by mark, with wet
+  paint that dries (`record=True` on `Canvas`, `sheet()` or `watercolor()`;
+  `nightingale(video=)`).
 * `brush_stroke()` gains `taper =`.
 * Dense polygons are thinned before painting, and brush strokes only
   compute the pixels near each segment, so both are much faster.
